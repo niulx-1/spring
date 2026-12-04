@@ -1,0 +1,65 @@
+package com.spring.ai.controller;
+
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor;
+import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Flux;
+
+@RestController
+@RequestMapping("/client")
+public class ChatClientController implements InitializingBean {
+
+    @Autowired
+    private ChatModel openAiChatModel;
+
+    private ChatClient chatClient;
+
+    @GetMapping("/simpleCall")
+    public String simpleCall(String message) {
+        return chatClient.prompt(message).call().content();
+    }
+
+    @GetMapping("/callOverwrite")
+    public String callOverwrite(String message) {
+        return chatClient.prompt(message).system("加上3").call().content();
+    }
+
+    @GetMapping("/callUser")
+    public String callUser(String message) {
+        return chatClient.prompt().user(message).call().content();
+    }
+
+    @GetMapping("/call")
+    public String call(String message) {
+        return chatClient.prompt(new Prompt(new SystemMessage("加上3"), new UserMessage(message))).call().content();
+    }
+
+    @GetMapping("/stream")
+    public Flux<String> stream(String message) {
+        return chatClient.prompt(message).stream().content();
+    }
+
+    @Override
+    public void afterPropertiesSet() throws Exception {
+        chatClient = ChatClient.builder(openAiChatModel)
+                // 实现 Logger 的 Advisor
+                .defaultAdvisors(
+                        new SimpleLoggerAdvisor()
+                ).defaultSystem("请用英文回答问题")
+                // 设置 ChatClient 中 ChatModel 的 Options 参数
+                .defaultOptions(
+                        OpenAiChatOptions.builder().model("gpt-6.1-sol").temperature(0.7)
+                                .build()
+                )
+                .build();
+    }
+}
